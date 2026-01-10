@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tara Roulette</title>
+    <meta name="description" content="A mobile-first multiplayer roulette game. Play with friends using peer-to-peer connections - no server required!">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/jpeg" href="https://res.cloudinary.com/kalispel/image/upload/f_auto,q_auto,w_64,h_64,c_fill/v1714690433/Craft%20Images/Roulette_header_2750x1600_jsg1ap.jpg">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/kalispel/image/upload/f_auto,q_auto,w_180,h_180,c_fill/v1714690433/Craft%20Images/Roulette_header_2750x1600_jsg1ap.jpg">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Tara Roulette - Multiplayer Casino Game">
+    <meta property="og:description" content="Play roulette with friends! Mobile-first, peer-to-peer multiplayer game. No server needed.">
+    <meta property="og:image" content="https://res.cloudinary.com/kalispel/image/upload/f_auto,q_auto/v1714690433/Craft%20Images/Roulette_header_2750x1600_jsg1ap.jpg">
+    
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Tara Roulette - Multiplayer Casino Game">
+    <meta name="twitter:description" content="Play roulette with friends! Mobile-first, peer-to-peer multiplayer game.">
+    <meta name="twitter:image" content="https://res.cloudinary.com/kalispel/image/upload/f_auto,q_auto/v1714690433/Craft%20Images/Roulette_header_2750x1600_jsg1ap.jpg">
+    
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <div id="toast-container"></div>
+
+        <!-- LOBBY -->
+        <section id="lobby-view" class="view active">
+            <div class="lobby-container">
+                <h1 class="logo">Tara Roulette</h1>
+                <div class="menu-options">
+                    <input type="text" id="username-input" placeholder="Enter Your Name" maxlength="12" class="username-input">
+                    <button class="btn btn-primary" id="btn-single-player">Single Player</button>
+                    <div class="divider">OR</div>
+                    <button class="btn btn-secondary" id="btn-create-game">Create Private Game (Dealer)</button>
+                    <div class="join-game-group">
+                        <input type="text" id="join-code-input" placeholder="Game ID" maxlength="6">
+                        <button class="btn btn-accent" id="btn-join-game">Join</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GAME VIEW -->
+        <section id="game-view" class="view hidden">
+            <div class="game-header">
+                <div class="header-left">
+                    <button class="iframe-btn" id="btn-home">🏠</button>
+                    <div class="room-info" id="room-info" style="display:none;">
+                        ID: <span id="display-game-id">---</span>
+                        <button class="btn btn-sm btn-secondary" id="btn-copy-id">COPY</button>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="balance-container" id="balance-area">
+                        <span class="label">Balance</span>
+                        <span>₹</span><span id="balance-display">1000</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="game-area">
+                <div class="wheel-container">
+                    <div class="wheel-wrapper">
+                        <canvas id="roulette-canvas" width="320" height="320"></canvas>
+                        <div class="wheel-pointer"></div>
+                    </div>
+                </div>
+                <div class="game-status" id="game-status-bar">
+                    <p id="status-text">Place your bets...</p>
+                </div>
+
+                <!-- Player Betting Area -->
+                <div class="betting-board-container" id="player-betting-area">
+                    <div class="betting-board" id="betting-board"></div>
+                </div>
+                <div class="game-controls" id="player-controls">
+                    <div class="control-row">
+                        <div class="chip-selector">
+                            <button class="chip" data-value="10">10</button>
+                            <button class="chip" data-value="50">50</button>
+                            <button class="chip selected" data-value="100">100</button>
+                            <button class="chip" data-value="500">500</button>
+                        </div>
+                    </div>
+                    <div class="control-row actions">
+                        <div class="left-actions">
+                            <button class="btn btn-warning btn-sm" id="btn-undo">Undo</button>
+                            <button class="btn btn-secondary btn-sm" id="btn-clear-bets">Clear</button>
+                        </div>
+                        <button class="btn btn-primary" id="btn-spin">SPIN</button>
+                    </div>
+                </div>
+
+                <!-- Dealer Dashboard -->
+                <div class="dealer-dashboard hidden" id="dealer-dashboard">
+                    <div class="dealer-stats">
+                        <div class="stat-box"><div class="stat-value" id="stat-earnings">₹0</div><div class="stat-label">Earnings</div></div>
+                        <div class="stat-box"><div class="stat-value" id="stat-players">0</div><div class="stat-label">Players</div></div>
+                        <div class="stat-box"><div class="stat-value" id="stat-spins">0</div><div class="stat-label">Spins</div></div>
+                    </div>
+                    <div class="dealer-main">
+                        <div class="dealer-section">
+                            <div class="dealer-section-header">📋 Live Bets <span id="total-bets-count">0</span></div>
+                            <div class="dealer-section-content" id="bet-log"></div>
+                        </div>
+                        <div class="dealer-section">
+                            <div class="dealer-section-header">👥 Players</div>
+                            <div class="dealer-section-content" id="player-list"></div>
+                        </div>
+                        <div class="dealer-section">
+                            <div class="dealer-section-header">📜 History</div>
+                            <div class="dealer-section-content" id="spin-history"></div>
+                        </div>
+                    </div>
+                    <div class="dealer-spin-area">
+                        <button class="btn btn-primary btn-lg" id="btn-dealer-spin">🎰 SPIN</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <script src="network.js"></script>
+    <script src="game.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
