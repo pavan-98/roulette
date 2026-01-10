@@ -205,8 +205,8 @@ const app = {
 
     handleHostData(d, peerId) {
         if (d.type === 'JOIN_REQUEST') {
-            this.players[peerId] = { balance: 1000, name: d.payload.name || 'Player', bets: [] };
-            this.network.sendTo(peerId, 'SYNC_STATE', { balance: 1000 });
+            this.players[peerId] = { balance: 0, name: d.payload.name || 'Player', bets: [] };
+            this.network.sendTo(peerId, 'SYNC_STATE', { balance: 0 });
             this.renderPlayerList(); this.updateDealerStats();
             this.showToast(`${this.players[peerId].name} joined!`, 'success');
         } else if (d.type === 'BET_PLACED') {
