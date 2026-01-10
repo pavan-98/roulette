@@ -152,7 +152,7 @@ const app = {
         const name = this.getUsername();
         if (!name) { this.showToast('Enter name!', 'error'); return; }
         this.mode = 'host'; this.gameStarted = true; this.dealerEarnings = 0;
-        this.showToast('Creating...', 'info');
+        this.showToast('Creating game...', 'info'); this.dom.display.status.textContent = '⏳ Creating game...'; this.switchView('game');
         this.network = new NetworkManager({
             onReady: (id) => {
                 this.dom.display.gameId.textContent = id; this.switchView('game');
@@ -178,7 +178,7 @@ const app = {
         this.mode = 'client'; this.gameStarted = true;
         this.switchView('game'); this.dom.display.status.textContent = '⏳ Connecting...'; this.dom.display.dealerDashboard.classList.add('hidden'); this.dom.display.playerBettingArea.classList.remove('hidden'); this.dom.display.playerControls.classList.remove('hidden'); this.dom.buttons.spin.style.display = 'none'; this.dom.display.roomInfo.style.display = 'flex'; this.dom.display.gameId.textContent = hostId;
         this.network = new NetworkManager({
-            onError: () => { this.showToast('Connection failed! Check Game ID.', 'error'); this.dom.display.status.textContent = '❌ Failed'; setTimeout(() => location.reload(), 2000); },
+            onError: (err) => { this.showToast(err.message || 'Connection failed!', 'error'); this.dom.display.status.textContent = '❌ Failed'; setTimeout(() => location.reload(), 2000); },
             onConnect: () => {
                 this.showToast('Connected!', 'success');
                 this.network.sendToHost('JOIN_REQUEST', { name });

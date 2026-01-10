@@ -6,13 +6,14 @@ A **mobile-first, multiplayer roulette game** built with vanilla HTML, CSS, and 
 
 ## ✨ Features
 
-- **🎮 Single Player Mode** - Practice mode with virtual balance
+- **🎮 Single Player Mode** - Practice mode with ₹1000 starting balance
 - **👥 Multiplayer Mode** - Host a private game for up to 10 players
-- **🎯 Dealer Dashboard** - Real-time bet tracking, player management, and spin history
+- **🎯 Dealer Dashboard** - Real-time bet tracking, player management, spin history
+- **💰 Dealer-Controlled Economy** - Players start with ₹0, dealer sets their balance
 - **📱 Mobile-First** - Optimized for touch devices
-- **🔗 P2P Connection** - No backend server needed, uses WebRTC via PeerJS
-- **🎨 Smooth Animations** - Canvas-rendered wheel with GSAP physics animations
-- **⚡ Instant Setup** - Just share a 6-character Game ID to invite friends
+- **🔗 Reliable P2P** - WebRTC with STUN/TURN servers for better connectivity
+- **🎨 Smooth Animations** - Canvas-rendered wheel with GSAP physics
+- **⚡ Instant Setup** - Just share a 6-character Game ID
 
 ## 🛠️ Tech Stack
 
@@ -28,11 +29,11 @@ A **mobile-first, multiplayer roulette game** built with vanilla HTML, CSS, and 
 
 ```
 roulette/
-├── index.html      # Main HTML with game structure
+├── index.html      # Main HTML with OG meta tags
 ├── style.css       # All styling (mobile-first)
-├── script.js       # Main app logic, UI, multiplayer handling
-├── game.js         # Core roulette game logic (bets, spins, payouts)
-├── network.js      # PeerJS network manager (host/client)
+├── script.js       # Main app logic, UI, multiplayer
+├── game.js         # Core roulette logic (bets, spins, payouts)
+├── network.js      # PeerJS with TURN servers & retries
 └── README.md       # This file
 ```
 
@@ -40,53 +41,55 @@ roulette/
 
 | Bet Type | Payout |
 |----------|--------|
-| Single Number (0-36) | **3x** |
-| Red / Black | **2x** |
+| Single Number (0-36) | **3x** (bet ₹100, win ₹300) |
+| Red / Black | **2x** (bet ₹100, win ₹200) |
 | Odd / Even | **2x** |
 | 1-18 / 19-36 | **2x** |
+
+## 🌐 Network Features
+
+- **Multiple STUN Servers** - Google & Twilio for redundancy
+- **TURN Servers** - OpenRelay for NAT traversal across networks
+- **Auto-Retry** - Up to 3 connection attempts
+- **Auto-Reconnect** - Handles temporary disconnects
+- **Connection Timeout** - 10-12 second timeouts with retry
 
 ## 🚀 Getting Started
 
 ### Option 1: Static Hosting
-Simply serve the files using any static file server:
-
 ```bash
 # Using Python
 python -m http.server 8000
 
 # Using Node.js
 npx serve .
-
-# Using PHP
-php -S localhost:8000
 ```
 
-Then open `http://localhost:8000` in your browser.
-
 ### Option 2: Deploy to Vercel/Netlify
-Just push to GitHub and connect to Vercel or Netlify - it works out of the box!
+Push to GitHub and connect - works out of the box!
 
 ## 🎮 How to Play
 
 ### Single Player
-1. Enter your name (optional)
-2. Click "Single Player"
-3. Select chip value (10, 50, 100, or 500)
-4. Tap numbers or bet areas to place bets
-5. Click "SPIN" to spin the wheel!
+1. Click "Single Player" (name optional)
+2. Select chip value (10, 50, 100, 500)
+3. Tap numbers or bet areas
+4. Click "SPIN"
 
-### Multiplayer (As Dealer)
+### Multiplayer - Dealer
 1. Enter your name
-2. Click "Create Private Game (Dealer)"
-3. Share the 6-character Game ID with friends
-4. Monitor bets in real-time on your dashboard
-5. Click "SPIN" when players are ready
+2. Click "Create Private Game"
+3. Share the 6-character Game ID
+4. **Set player balances** (they start at ₹0)
+5. Monitor bets in real-time
+6. Click "SPIN" when ready
 
-### Multiplayer (As Player)
+### Multiplayer - Player
 1. Enter your name
-2. Enter the Game ID shared by the dealer
+2. Enter Game ID from dealer
 3. Click "Join"
-4. Place bets and wait for the dealer to spin!
+4. Wait for dealer to set your balance
+5. Place bets and wait for spin!
 
 ## 🔧 Architecture
 
@@ -94,10 +97,10 @@ Just push to GitHub and connect to Vercel or Netlify - it works out of the box!
 ┌─────────────┐         WebRTC (PeerJS)         ┌─────────────┐
 │   DEALER    │◄──────────────────────────────►│   PLAYER    │
 │   (Host)    │         Peer-to-Peer           │  (Client)   │
-│             │                                 │             │
+│             │      with TURN servers          │             │
 │ - Dashboard │                                 │ - Betting   │
-│ - Spin Ctrl │                                 │ - Balance   │
-│ - Players   │                                 │ - Results   │
+│ - Set $$$   │                                 │ - Starts ₹0 │
+│ - Spin Ctrl │                                 │ - Results   │
 └─────────────┘                                 └─────────────┘
 ```
 
@@ -105,23 +108,23 @@ Just push to GitHub and connect to Vercel or Netlify - it works out of the box!
 | Message | Direction | Description |
 |---------|-----------|-------------|
 | `JOIN_REQUEST` | Client → Host | Player wants to join |
-| `SYNC_STATE` | Host → Client | Send initial balance |
+| `SYNC_STATE` | Host → Client | Send initial balance (₹0) |
 | `BET_PLACED` | Client → Host | Player placed a bet |
 | `BET_UNDO` | Client → Host | Player undid last bet |
 | `BET_CLEAR` | Client → Host | Player cleared all bets |
 | `SPIN_RESULT` | Host → Client | Wheel result + winnings |
-| `BALANCE_UPDATE` | Host → Client | Updated player balance |
+| `BALANCE_UPDATE` | Host → Client | Dealer updated balance |
 
 ## 🤝 Contributing
 
-Contributions are welcome! Feel free to:
+Contributions welcome! Feel free to:
 - Report bugs
-- Suggest new features
+- Suggest features
 - Submit pull requests
 
 ## 📄 License
 
-MIT License - feel free to use this for personal or commercial projects.
+MIT License - use freely for personal or commercial projects.
 
 ---
 
