@@ -152,43 +152,105 @@ const app = {
         const name = this.getUsername();
         if (!name) { this.showToast('Enter name!', 'error'); return; }
         this.mode = 'host'; this.gameStarted = true; this.dealerEarnings = 0;
-        this.showToast('Creating game...', 'info'); this.dom.display.status.textContent = '⏳ Creating game...'; this.switchView('game');
+        this.hostName = name;
+        this.showToast('Creating game...', 'info');
+        this.dom.display.status.textContent = '⏳ Creating game...';
+        this.switchView('game');
+
         this.network = new NetworkManager({
             onReady: (id) => {
-                this.dom.display.gameId.textContent = id; this.switchView('game');
+                this.dom.display.gameId.textContent = id;
                 this.dom.display.roomInfo.style.display = 'flex';
-                // Show dealer dashboard, hide player stuff
                 this.dom.display.dealerDashboard.classList.remove('hidden');
                 this.dom.display.playerBettingArea.classList.add('hidden');
                 this.dom.display.playerControls.classList.add('hidden');
                 this.dom.display.balanceArea.style.display = 'none';
+                this.dom.display.status.textContent = 'Waiting for players...';
                 this.showToast('Game Created!', 'success');
                 this.updateDealerStats();
+                this.saveHostState();
             },
-            onPeerConnect: (p) => this.showToast('Player connecting...', 'info'),
-            onPeerDisconnect: (p) => { delete this.players[p]; this.renderPlayerList(); this.updateDealerStats(); },
+            onError: (err) => {
+                this.showToast(err.message || 'Failed to create game', 'error');
+                this.dom.display.status.textContent = '❌ ' + (err.message || 'Failed');
+            },
+            onDisconnect: () => {
+                this.dom.display.status.textContent = '⚠️ Reconnecting...';
+                this.showToast('Reconnecting...', 'info');
+            },
+            onPeerConnect: (peerId, isReconnect) => {
+                if (isReconnect && this.players[peerId]) {
+                    // Player reconnected - send their saved state
+                    this.showToast(`${this.players[peerId].name} reconnected!`, 'success');
+                    this.network.sendTo(peerId, 'SYNC_STATE', { balance: this.players[peerId].balance });
+                } else {
+                    this.showToast('Player connecting...', 'info');
+                }
+            },
+            onPeerDisconnect: (peerId) => {
+                const player = this.players[peerId];
+                if (player) {
+                    this.showToast(`${player.name} disconnected (may reconnect)`, 'info');
+                    // Don't delete - they might reconnect
+                    // Mark as disconnected instead
+                    player.disconnected = true;
+                    this.renderPlayerList();
+                }
+            },
             onData: (d, p) => this.handleHostData(d, p)
         });
         this.network.initHost();
+    },
+
+    saveHostState() {
+        const state = { players: this.players, dealerEarnings: this.dealerEarnings, spinHistory: this.spinHistory };
+        sessionStorage.setItem('taraHostState', JSON.stringify(state));
+    },
+
+    loadHostState() {
+        const saved = sessionStorage.getItem('taraHostState');
+        if (saved) {
+            const state = JSON.parse(saved);
+            this.players = state.players || {};
+            this.dealerEarnings = state.dealerEarnings || 0;
+            this.spinHistory = state.spinHistory || [];
+        }
     },
 
     startClient(hostId) {
         const name = this.getUsername();
         if (!name) { this.showToast('Enter name!', 'error'); return; }
         this.mode = 'client'; this.gameStarted = true;
-        this.switchView('game'); this.dom.display.status.textContent = '⏳ Connecting...'; this.dom.display.dealerDashboard.classList.add('hidden'); this.dom.display.playerBettingArea.classList.remove('hidden'); this.dom.display.playerControls.classList.remove('hidden'); this.dom.buttons.spin.style.display = 'none'; this.dom.display.roomInfo.style.display = 'flex'; this.dom.display.gameId.textContent = hostId;
+        this.clientName = name;
+        this.switchView('game');
+        this.dom.display.status.textContent = '⏳ Connecting...';
+        this.dom.display.dealerDashboard.classList.add('hidden');
+        this.dom.display.playerBettingArea.classList.remove('hidden');
+        this.dom.display.playerControls.classList.remove('hidden');
+        this.dom.buttons.spin.style.display = 'none';
+        this.dom.display.roomInfo.style.display = 'flex';
+        this.dom.display.gameId.textContent = hostId;
+
         this.network = new NetworkManager({
-            onError: (err) => { this.showToast(err.message || 'Connection failed!', 'error'); this.dom.display.status.textContent = '❌ Failed'; setTimeout(() => location.reload(), 2000); },
+            onError: (err) => {
+                this.showToast(err.message || 'Connection failed!', 'error');
+                this.dom.display.status.textContent = '❌ ' + (err.message || 'Failed');
+            },
+            onRetry: (count, max) => {
+                this.dom.display.status.textContent = `⏳ Retrying (${count}/${max})...`;
+            },
+            onDisconnect: () => {
+                this.dom.display.status.textContent = '⚠️ Reconnecting...';
+                this.showToast('Disconnected, reconnecting...', 'info');
+            },
+            onHostDisconnect: () => {
+                this.dom.display.status.textContent = '⚠️ Dealer disconnected, waiting...';
+                this.showToast('Dealer disconnected, waiting for reconnect...', 'info');
+            },
             onConnect: () => {
                 this.showToast('Connected!', 'success');
-                this.network.sendToHost('JOIN_REQUEST', { name });
-                this.dom.display.status.textContent = 'Place your bets...';
-                this.dom.display.roomInfo.style.display = 'flex';
-                this.dom.display.gameId.textContent = hostId;
-                this.dom.display.dealerDashboard.classList.add('hidden');
-                this.dom.display.playerBettingArea.classList.remove('hidden');
-                this.dom.display.playerControls.classList.remove('hidden');
-                this.dom.buttons.spin.style.display = 'none';
+                this.network.sendToHost('JOIN_REQUEST', { name, rejoin: !!sessionStorage.getItem('taraClientBalance') });
+                this.dom.display.status.textContent = 'Waiting for dealer...';
                 this.showRulesPopup();
             },
             onData: (d) => this.handleClientData(d)
@@ -205,10 +267,23 @@ const app = {
 
     handleHostData(d, peerId) {
         if (d.type === 'JOIN_REQUEST') {
-            this.players[peerId] = { balance: 0, name: d.payload.name || 'Player', bets: [] };
-            this.network.sendTo(peerId, 'SYNC_STATE', { balance: 0 });
+            const existingPlayer = this.players[peerId];
+            if (existingPlayer && existingPlayer.disconnected) {
+                // Player reconnecting - restore their state
+                existingPlayer.disconnected = false;
+                this.network.sendTo(peerId, 'SYNC_STATE', { balance: existingPlayer.balance });
+                this.showToast(`${existingPlayer.name} reconnected!`, 'success');
+            } else if (existingPlayer) {
+                // Already connected, just sync
+                this.network.sendTo(peerId, 'SYNC_STATE', { balance: existingPlayer.balance });
+            } else {
+                // New player
+                this.players[peerId] = { balance: 0, name: d.payload.name || 'Player', bets: [], disconnected: false };
+                this.network.sendTo(peerId, 'SYNC_STATE', { balance: 0 });
+                this.showToast(`${this.players[peerId].name} joined!`, 'success');
+            }
             this.renderPlayerList(); this.updateDealerStats();
-            this.showToast(`${this.players[peerId].name} joined!`, 'success');
+            this.saveHostState();
         } else if (d.type === 'BET_PLACED') {
             const { bet, amount } = d.payload, p = this.players[peerId];
             if (p && p.balance >= amount) {
@@ -237,7 +312,7 @@ const app = {
     },
 
     handleClientData(d) {
-        if (d.type === 'SYNC_STATE') this.game.setBalance(d.payload.balance);
+        if (d.type === 'SYNC_STATE') { this.game.setBalance(d.payload.balance); sessionStorage.setItem('taraClientBalance', d.payload.balance); this.dom.display.status.textContent = 'Place your bets...'; }
         else if (d.type === 'SPIN_RESULT') this.animateSpinClient(d.payload.result, d.payload.finalRot, d.payload.playerWon, d.payload.playerWinnings);
         else if (d.type === 'BALANCE_UPDATE') { this.game.setBalance(d.payload.balance); this.showToast('Balance updated', 'info'); }
     },
