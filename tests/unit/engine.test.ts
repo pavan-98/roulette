@@ -10,6 +10,7 @@ import {
   resolveBet,
   settle,
   spotToInput,
+  type BetInput,
 } from '../../shared/engine';
 
 const classic = PAYOUT_PRESETS.classic;
@@ -85,11 +86,8 @@ describe('resolveBet', () => {
   });
 
   it('round-trips through spotToInput', () => {
-    for (const input of [
-      { type: 'corner', numbers: [1, 2, 4, 5] },
-      { type: 'dozen', index: 3 },
-      { type: 'black' },
-    ] as const) {
+    const inputs: BetInput[] = [{ type: 'corner', numbers: [1, 2, 4, 5] }, { type: 'dozen', index: 3 }, { type: 'black' }];
+    for (const input of inputs) {
       const spot = resolveBet(input)!;
       expect(resolveBet(spotToInput(spot))?.key).toBe(spot.key);
     }

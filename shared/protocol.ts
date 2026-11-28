@@ -158,8 +158,7 @@ export type ClientMessageType = ClientMessage['t'];
 export type ServerMessage =
   | { t: 'welcome'; v: number; you: You; serverTime: number; state: RoomSnapshot }
   | { t: 'state'; serverTime: number; state: RoomSnapshot }
-  | { t: 'ack'; seq: number; ok: true }
-  | { t: 'ack'; seq: number; ok: false; error: string }
+  | { t: 'ack'; seq: number; ok: boolean; error?: string }
   | { t: 'pong'; at: number; serverTime: number }
   | { t: 'event'; kind: 'info' | 'success' | 'error'; text: string }
   | { t: 'fatal'; code: FatalCode; message: string };
