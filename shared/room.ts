@@ -145,7 +145,18 @@ export interface CreateRoomOptions {
   mode: RoomMode;
   dealerKeyHash: string;
   settings?: Partial<RoomSettings>;
+  dealerName?: string;
   now?: () => number;
+}
+
+export interface RoomInfo {
+  id: string;
+  mode: RoomMode;
+  dealerName: string;
+  ended: boolean;
+  locked: boolean;
+  players: number;
+  maxPlayers: number;
 }
 
 class RoomError extends Error {}
@@ -184,7 +195,7 @@ export class Room {
       mode: opts.mode,
       createdAt: t,
       dealerKeyHash: opts.dealerKeyHash,
-      dealerName: 'Dealer',
+      dealerName: sanitizeName(opts.dealerName) || 'Dealer',
       settings,
       round: {
         no: 1,
@@ -221,6 +232,19 @@ export class Room {
 
   get lastActivity() {
     return this.data.lastActivity;
+  }
+
+  info(): RoomInfo {
+    const d = this.data;
+    return {
+      id: d.id,
+      mode: d.mode,
+      dealerName: d.dealerName,
+      ended: d.ended,
+      locked: d.settings.locked,
+      players: d.players.filter((p) => !p.kicked).length,
+      maxPlayers: d.settings.maxPlayers,
+    };
   }
 
   serialize(): RoomData {

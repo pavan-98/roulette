@@ -102,7 +102,7 @@ export function fromHex(hex: string): Uint8Array {
 
 export function randomBytes(n: number): Uint8Array {
   const out = new Uint8Array(n);
-  globalThis.crypto.getRandomValues(out);
+  crypto.getRandomValues(out);
   return out;
 }
 
@@ -123,7 +123,7 @@ export function randomInt(max: number): number {
   const limit = Math.floor(0x100000000 / max) * max;
   const buf = new Uint32Array(1);
   for (;;) {
-    globalThis.crypto.getRandomValues(buf);
+    crypto.getRandomValues(buf);
     if (buf[0] < limit) return buf[0] % max;
   }
 }
