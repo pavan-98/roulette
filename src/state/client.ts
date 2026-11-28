@@ -1,4 +1,4 @@
-import type { BetInput } from '../../shared/engine';
+import type { BetInput, BetSpot } from '../../shared/engine';
 import { PROTOCOL_VERSION, type FatalCode, type RoomSettings, type RoomSnapshot, type You } from '../../shared/protocol';
 import { LocalTransport } from '../net/local';
 import type { ConnStatus, Transport } from '../net/transport';
@@ -12,7 +12,7 @@ export type JoinRole = 'dealer' | 'player' | 'spectator' | 'solo';
 
 export interface PendingBet {
   seq: number;
-  key: string;
+  spot: BetSpot;
   amount: number;
 }
 
@@ -124,9 +124,9 @@ export class GameClient {
 
   // ---------------------------------------------------------------- commands
 
-  bet(bet: BetInput, amount: number, key: string) {
+  bet(bet: BetInput, amount: number, spot: BetSpot) {
     const seq = this.nextSeq();
-    this.patch({ pendingBets: [...this.store.get().pendingBets, { seq, key, amount }] });
+    this.patch({ pendingBets: [...this.store.get().pendingBets, { seq, spot, amount }] });
     return this.dispatch({ t: 'bet', seq, bet, amount });
   }
 

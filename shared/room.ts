@@ -59,6 +59,11 @@ export const LIMITS = {
   rateCapacity: 20,
   ratePerSecond: 10,
   abuseStrikes: 200,
+  spectators: 20,
+  /** Hosts refuse new sockets beyond this many per room. */
+  connections: 80,
+  /** Hosts close sockets that have not said hello within this time. */
+  helloTimeoutMs: 10_000,
 };
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -283,7 +288,7 @@ export class Room {
     this.conns.delete(connId);
     if (c.role === 'player' && c.playerId && !this.isPlayerConnected(c.playerId)) {
       const p = this.player(c.playerId);
-      if (p && !p.kicked && this.data.mode === 'table') this.broadcastEvent('info', `${p.name} disconnected · seat kept`);
+      if (p && !p.kicked && this.data.mode === 'table') this.dealerEvent('info', `${p.name} disconnected · seat kept`);
     }
     if (c.role) this.markDirty();
     this.flush();
@@ -312,8 +317,10 @@ export class Room {
     } else {
       try {
         this.command(c, msg);
-        this.io.send(connId, { t: 'ack', seq: msg.seq, ok: true });
         this.data.lastActivity = this.now();
+        // Deliver the new state before the ack so clients never see a gap between the two.
+        this.flush();
+        this.io.send(connId, { t: 'ack', seq: msg.seq, ok: true });
       } catch (e) {
         if (!(e instanceof RoomError)) throw e;
         this.io.send(connId, { t: 'ack', seq: msg.seq, ok: false, error: e.message });
@@ -378,6 +385,9 @@ export class Room {
       const name = sanitizeName(msg.name);
       if (name) d.dealerName = name;
     } else if (msg.role === 'spectator') {
+      let spectators = 0;
+      for (const conn of this.conns.values()) if (conn.role === 'spectator') spectators++;
+      if (spectators >= LIMITS.spectators) return this.fatal(c.id, 'full', 'Too many screens are watching this table');
       c.role = 'spectator';
     } else {
       if (!msg.token) return this.fatal(c.id, 'bad_hello', 'Missing player token');
@@ -406,7 +416,7 @@ export class Room {
         this.ledger(p, 'join', d.settings.startingBalance, 'Joined the table');
         if (d.mode === 'table') this.broadcastEvent('success', `${p.name} joined the table`);
       } else if (d.mode === 'table' && !this.isPlayerConnected(p.id)) {
-        this.broadcastEvent('success', `${p.name} is back`);
+        this.dealerEvent('success', `${p.name} is back`);
       }
       c.role = 'player';
       c.playerId = p.id;
@@ -839,6 +849,10 @@ export class Room {
 
   private broadcastEvent(kind: 'info' | 'success' | 'error', text: string) {
     for (const c of this.conns.values()) if (c.role) this.io.send(c.id, { t: 'event', kind, text });
+  }
+
+  private dealerEvent(kind: 'info' | 'success' | 'error', text: string) {
+    for (const c of this.conns.values()) if (c.role === 'dealer') this.io.send(c.id, { t: 'event', kind, text });
   }
 
   private sendToPlayer(playerId: string, msg: ServerMessage) {

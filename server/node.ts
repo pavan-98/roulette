@@ -12,7 +12,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { randomHex, randomInt, sha256Hex } from '../shared/crypto';
 import { MAX_MESSAGE_BYTES, generateRoomId, isRoomId, sanitizeName, type ServerMessage } from '../shared/protocol';
-import { Room, TIMING, type RoomData } from '../shared/room';
+import { LIMITS, Room, TIMING, type RoomData } from '../shared/room';
 import { HEARTBEAT, type CreateRoomBody } from './http';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -97,6 +97,17 @@ setInterval(() => {
 
 // ------------------------------------------------------------------ HTTP
 
+/** At most 20 new tables per address per hour. */
+const creations = new Map<string, number[]>();
+function allowCreate(ip: string) {
+  const now = Date.now();
+  const recent = (creations.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  if (recent.length >= 20) return false;
+  recent.push(now);
+  creations.set(ip, recent);
+  return true;
+}
+
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -156,6 +167,7 @@ const server = createServer(async (req, res) => {
     if (path === '/api/health') return send(res, 200, { ok: true, rooms: rooms.size });
 
     if (path === '/api/rooms' && req.method === 'POST') {
+      if (!allowCreate(req.socket.remoteAddress ?? '?')) return send(res, 429, { error: 'Too many tables, try again later' });
       const body = (await readBody(req)) as CreateRoomBody;
       let roomId = generateRoomId(randomInt);
       while (rooms.has(roomId)) roomId = generateRoomId(randomInt);
@@ -195,10 +207,18 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
+  if (host.sockets.size >= LIMITS.connections) {
+    socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+    socket.destroy();
+    return;
+  }
   wss.handleUpgrade(req, socket, head, (ws) => {
     const connId = randomHex(8);
     host.sockets.set(connId, ws);
     host.room.connect(connId);
+    const helloTimer = setTimeout(() => {
+      if (!host.room.attachment(connId)) ws.close(4000, 'bad_hello');
+    }, LIMITS.helloTimeoutMs);
     let alive = true;
     ws.on('pong', () => (alive = true));
     const beat = setInterval(() => {
@@ -214,6 +234,7 @@ server.on('upgrade', (req, socket, head) => {
     });
     ws.on('close', () => {
       clearInterval(beat);
+      clearTimeout(helloTimer);
       host.sockets.delete(connId);
       host.room.disconnect(connId);
     });

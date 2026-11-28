@@ -13,7 +13,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { randomHex, randomInt, sha256Hex } from '../shared/crypto';
 import { MAX_MESSAGE_BYTES, generateRoomId, isRoomId, sanitizeName, type ServerMessage } from '../shared/protocol';
-import { Room, TIMING, type ConnAttachment, type RoomData } from '../shared/room';
+import { LIMITS, Room, TIMING, type ConnAttachment, type RoomData } from '../shared/room';
 import { HEARTBEAT, json, type CreateRoomBody } from './http';
 
 export interface Env {
@@ -81,6 +81,8 @@ function corsHeaders(): HeadersInit {
 
 interface SocketAttachment extends Partial<ConnAttachment> {
   connId: string;
+  /** When the socket opened (for the hello timeout). */
+  at?: number;
 }
 
 export class RoomDurableObject extends DurableObject<Env> {
@@ -125,11 +127,22 @@ export class RoomDurableObject extends DurableObject<Env> {
   async fetch(req: Request): Promise<Response> {
     if (!this.room) return new Response('Room not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    const open = this.ctx.getWebSockets();
+    // Drop sockets that never said hello, then refuse if the room is still saturated.
+    for (const ws of open) {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (att && !att.role && Date.now() - (att.at ?? 0) > LIMITS.helloTimeoutMs) {
+        this.sockets.delete(att.connId);
+        this.room.disconnect(att.connId);
+        ws.close(4000, 'bad_hello');
+      }
+    }
+    if (this.ctx.getWebSockets().length >= LIMITS.connections) return new Response('Room is busy', { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const connId = randomHex(8);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ connId } satisfies SocketAttachment);
+    server.serializeAttachment({ connId, at: Date.now() } satisfies SocketAttachment);
     this.sockets.set(connId, server);
     this.room.connect(connId);
     return new Response(null, { status: 101, webSocket: client });

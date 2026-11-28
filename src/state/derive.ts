@@ -32,8 +32,13 @@ export function spotTotals(bets: PlacedBet[], playerId: string | null, pending: 
   }
   for (const [key, set] of players) out.get(key)!.othersCount = set.size;
   for (const p of pending) {
-    const s = out.get(p.key);
-    if (s) s.pending += p.amount;
+    let s = out.get(p.spot.key);
+    if (!s) {
+      const { key, type, numbers, index } = p.spot;
+      s = { key, type, numbers, index, mine: 0, others: 0, othersCount: 0, pending: 0 };
+      out.set(key, s);
+    }
+    s.pending += p.amount;
   }
   return out;
 }

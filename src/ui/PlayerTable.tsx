@@ -47,7 +47,7 @@ export function PlayerTable({ onLeave }: { onLeave: () => void }) {
     }
     sfx.chip();
     haptic(8);
-    void client.bet(input, amount, spot.key).then((res) => {
+    void client.bet(input, amount, spot).then((res) => {
       if (!res.ok) toast(res.error ?? 'Bet not accepted', 'error');
     });
   };

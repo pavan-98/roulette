@@ -13,8 +13,8 @@ export function PhaseBanner({ dealer = false }: { dealer?: boolean }) {
   if (room.ended) return <div class="banner banner-ended">Game over · see the summary</div>;
 
   if (r.phase === 'betting') {
-    if (!room.dealerConnected && !dealer) {
-      return <div class="banner banner-wait">Waiting for the dealer…</div>;
+    if (!room.dealerConnected && !dealer && !r.closesAt) {
+      return <div class="banner banner-wait">Place your bets · dealer is away</div>;
     }
     if (r.closesAt) {
       const total = room.settings.roundTimer * 1000;

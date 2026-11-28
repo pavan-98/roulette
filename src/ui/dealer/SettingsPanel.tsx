@@ -200,6 +200,14 @@ function NumberField({
   max?: number;
   onChange: (v: number) => void;
 }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = (raw: string) => {
+    const n = Math.floor(Number(raw));
+    const clamped = Number.isFinite(n) ? Math.min(max ?? Infinity, Math.max(min, n)) : min;
+    setText(String(clamped));
+    onChange(clamped);
+  };
   return (
     <label class="field">
       <span>{label}</span>
@@ -209,8 +217,13 @@ function NumberField({
         min={min}
         max={max}
         step={1}
-        value={value}
-        onInput={(e) => onChange(Math.max(min, Math.floor(Number((e.target as HTMLInputElement).value) || 0)))}
+        value={text}
+        onInput={(e) => {
+          const raw = (e.target as HTMLInputElement).value;
+          setText(raw);
+          if (raw !== '' && Number(raw) >= min && (max == null || Number(raw) <= max)) onChange(Math.floor(Number(raw)));
+        }}
+        onBlur={(e) => commit((e.target as HTMLInputElement).value)}
       />
     </label>
   );

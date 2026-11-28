@@ -360,6 +360,34 @@ describe('dealer tools', () => {
   });
 });
 
+describe('second pass', () => {
+  it('sends the new state before the ack', () => {
+    h.player('p1', 'A');
+    h.fund('p1', 100);
+    const before = h.msgs('p1').length;
+    h.send('p1', { t: 'bet', bet: { type: 'red' }, amount: 10 });
+    const after = h.msgs('p1').slice(before).map((m) => m.t);
+    expect(after).toEqual(['state', 'ack']);
+  });
+
+  it('caps spectators', () => {
+    for (let i = 0; i < 20; i++) h.join(`s${i}`, 'spectator');
+    h.join('s20', 'spectator');
+    expect(h.last('s20', 'fatal')?.code).toBe('full');
+    expect(h.last('s19', 'fatal')).toBeUndefined();
+  });
+
+  it('only the dealer hears about reconnects', () => {
+    const token = h.player('p1', 'A');
+    h.player('p2', 'B');
+    h.room.disconnect('p1');
+    h.player('p1b', 'A', token);
+    const texts = (id: string) => h.msgs(id).filter((m) => m.t === 'event').map((m) => (m as { text: string }).text);
+    expect(texts('d')).toEqual(expect.arrayContaining(['A disconnected · seat kept', 'A is back']));
+    expect(texts('p2').some((t) => /disconnected|is back/.test(t))).toBe(false);
+  });
+});
+
 describe('persistence', () => {
   it('serialize/restore keeps balances, bets and the committed seed', () => {
     h.player('p1', 'A', 'ab'.repeat(16));

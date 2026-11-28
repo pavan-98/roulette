@@ -136,14 +136,14 @@ export function Board({ room, mode, playerId, pending = [], onBet }: Props) {
         ))}
 
       {/* numbers */}
-      <div class="numbers" ref={gridRef} {...gridHandlers} role="grid" aria-label="Numbers 1 to 36">
+      <div class="numbers" ref={gridRef} {...gridHandlers} role="group" aria-label="Numbers 1 to 36">
         {Array.from({ length: ROWS }, (_, r) =>
           Array.from({ length: COLS }, (_, c) => {
             const n = numberAt(r, c);
             return (
               <div
                 key={n}
-                role="gridcell"
+                role="button"
                 class={`cell num num-${colorOf(n)} ${hl.has(n) ? 'hl' : ''} ${winner === n ? 'win' : ''}`}
                 style={heatStyle(heat, n)}
                 aria-label={`${n} ${colorOf(n)}`}
